@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 340" width="880" height="340" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <style>
+    .t   { fill: #1f2328; font-size: 14px; }
+    .st  { fill: #656d76; font-size: 12px; }
+    .h   { fill: #1f2328; font-size: 15px; font-weight: 600; }
+    .box { fill: #ffffff; stroke: #d0d7de; stroke-width: 1.5; rx: 8; }
+    .ok  { fill: #dafbe1; stroke: #2da44e; stroke-width: 1.5; rx: 8; }
+    .wait{ fill: #fff8c5; stroke: #d4a72c; stroke-width: 1.5; rx: 8; }
+    .arr { stroke: #656d76; stroke-width: 1.6; fill: none; }
+    .lbl { fill: #656d76; font-size: 12px; }
+  </style>
+
+  <text x="24" y="34" class="h">Страж фокуса: что происходит перед каждым символом</text>
+
+  <!-- шаг 1 -->
+  <rect x="24" y="66" width="180" height="76" class="box"/>
+  <text x="42" y="94" class="t">Есть символ</text>
+  <text x="42" y="114" class="st">в очереди на печать</text>
+
+  <path d="M204 104 H262" class="arr" marker-end="url(#a)"/>
+
+  <!-- ромб проверки -->
+  <path d="M366 62 L470 104 L366 146 L262 104 Z" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
+  <text x="366" y="100" class="t" text-anchor="middle">Впереди то</text>
+  <text x="366" y="118" class="t" text-anchor="middle">самое окно?</text>
+
+  <!-- да -->
+  <path d="M470 104 H548" class="arr" marker-end="url(#a)"/>
+  <text x="500" y="94" class="lbl" text-anchor="middle">да</text>
+
+  <rect x="548" y="66" width="200" height="76" class="ok"/>
+  <text x="566" y="94" class="t">Нажимаем клавишу</text>
+  <text x="566" y="114" class="st">состояние: печатает</text>
+
+  <!-- нет -->
+  <path d="M366 146 V214 H548" class="arr" marker-end="url(#a)"/>
+  <text x="396" y="184" class="lbl">нет</text>
+
+  <rect x="548" y="176" width="200" height="76" class="wait"/>
+  <text x="566" y="204" class="t">Символ не трогаем</text>
+  <text x="566" y="224" class="st">состояние: ждёт</text>
+
+  <!-- возврат -->
+  <path d="M648 252 V292 H366 V146" class="arr" stroke-dasharray="5 4" marker-end="url(#a)"/>
+  <text x="500" y="310" class="lbl" text-anchor="middle">проверяем снова каждые 0,2 секунды</text>
+
+  <text x="24" y="200" class="st">Очередь не расходуется,</text>
+  <text x="24" y="220" class="st">пока фокус не вернётся —</text>
+  <text x="24" y="240" class="st">поэтому текст не теряется</text>
+  <text x="24" y="260" class="st">и не уезжает в чужое окно.</text>
+
+  <defs>
+    <marker id="a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+      <path d="M0 0 L9 4.5 L0 9 z" fill="#656d76"/>
+    </marker>
+  </defs>
+</svg>

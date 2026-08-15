@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 300" width="880" height="300" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <style>
+    .t   { fill: #1f2328; font-size: 14px; }
+    .st  { fill: #656d76; font-size: 12px; }
+    .h   { fill: #1f2328; font-size: 15px; font-weight: 600; }
+    .box { fill: #ffffff; stroke: #d0d7de; stroke-width: 1.5; rx: 8; }
+    .mac { fill: #f6f8fa; stroke: #d0d7de; stroke-width: 1.5; rx: 10; }
+    .arr { stroke: #656d76; stroke-width: 1.6; fill: none; }
+    .lbl { fill: #656d76; font-size: 11px; }
+  </style>
+
+  <text x="24" y="34" class="h">Путь от вставленного текста до буквы в документе</text>
+
+  <!-- рамка "твой компьютер" -->
+  <rect x="24" y="54" width="832" height="196" class="mac"/>
+  <text x="40" y="76" class="lbl">всё внутри твоего компьютера — наружу ничего не уходит</text>
+
+  <!-- панель -->
+  <rect x="48" y="96" width="180" height="88" class="box"/>
+  <text x="66" y="126" class="t">Панель в браузере</text>
+  <text x="66" y="146" class="st">127.0.0.1:8000</text>
+  <text x="66" y="164" class="st">текст, скорость, Run</text>
+
+  <path d="M228 140 H300" class="arr" marker-end="url(#b)"/>
+  <text x="264" y="132" class="lbl" text-anchor="middle">команда</text>
+
+  <!-- сервер -->
+  <rect x="300" y="96" width="190" height="88" class="box"/>
+  <text x="318" y="126" class="t">AutoTyper</text>
+  <text x="318" y="146" class="st">режет текст на куски,</text>
+  <text x="318" y="164" class="st">решает где притормозить</text>
+
+  <path d="M490 140 H562" class="arr" marker-end="url(#b)"/>
+  <text x="526" y="132" class="lbl" text-anchor="middle">страж</text>
+
+  <!-- клавиатура -->
+  <rect x="562" y="96" width="130" height="88" class="box"/>
+  <text x="580" y="126" class="t">Нажатие</text>
+  <text x="580" y="146" class="t">клавиши</text>
+  <text x="580" y="166" class="st">как живое</text>
+
+  <path d="M692 140 H752" class="arr" marker-end="url(#b)"/>
+
+  <!-- документ -->
+  <rect x="752" y="96" width="88" height="88" class="box"/>
+  <text x="796" y="132" class="t" text-anchor="middle">Твой</text>
+  <text x="796" y="152" class="t" text-anchor="middle">документ</text>
+
+  <text x="24" y="278" class="st">Клавиша всегда попадает в активное окно — выбрать адресата нельзя. Поэтому страж стоит перед нажатием, а не после.</text>
+
+  <defs>
+    <marker id="b" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+      <path d="M0 0 L9 4.5 L0 9 z" fill="#656d76"/>
+    </marker>
+  </defs>
+</svg>

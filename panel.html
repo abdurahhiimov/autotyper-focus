@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AutoTyper</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;700&display=swap" rel="stylesheet" />
+
+    <style>
+        textarea[readonly] {
+            caret-color: transparent;
+        }
+
+        /* === Indicator dot base === */
+        .typing-dot {
+            position: relative;
+            width: 8px;
+            height: 18px;
+            display: flex;
+            align-items: center; /* vertically center pseudo-element */
+            justify-content: center; /* horizontally center if needed */
+        }
+
+        /* === Bounce (typing) === */
+        .typing-dot.bounce::before {
+            content: "";
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: linear-gradient(
+                90deg,
+                #6366f1,
+                #a855f7,
+                #ec4899
+            );
+            animation: typing-bounce 500ms alternate infinite ease;
+        }
+
+        /* === Pulse (paused) === */
+        .typing-dot.pulse::before {
+            content: "";
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: linear-gradient(
+                90deg,
+                #facc15,
+                #f59e0b
+            );
+            animation: typing-pulse 1s ease-in-out infinite;
+            position: relative; /* no absolute, let flex center it */
+        }
+
+        /* === Animations === */
+        @keyframes typing-bounce {
+            0% {
+                top: 10px;
+                height: 4px;
+                transform: scaleX(1.8);
+                border-radius: 10px;
+            }
+            40% {
+                height: 8px;
+                transform: scaleX(1);
+                border-radius: 50%;
+            }
+            100% {
+                top: 0;
+            }
+        }
+
+        @keyframes typing-pulse {
+            0% { transform: scale(0.9); opacity: 0.6; }
+            50% { transform: scale(1.2); opacity: 1; }
+            100% { transform: scale(0.9); opacity: 0.6; }
+        }
+
+        /* Reduced motion */
+        @media (prefers-reduced-motion: reduce) {
+            .typing-dot::before {
+                animation: none !important;
+            }
+        }
+
+        .progress-bar {
+            transition: width 0.35s cubic-bezier(0.4, 0.0, 0.2, 1);
+            will-change: width;
+        }
+        /*
+        #progressBar {
+            min-width: 0%;
+            transform: translateZ(0);
+        } */
+
+        /* Generic tooltip container */
+        .tooltip {
+            position: relative;
+            cursor: help;
+            display: inline-block;
+            font-weight: 600;
+        }
+
+        /* Tooltip text */
+        .tooltip .tooltip-text {
+            visibility: hidden;
+            width: max-content;
+            max-width: 220px;
+            background-color: #333;
+            color: #fff;
+            text-align: center;
+            padding: 6px 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: normal;
+            position: absolute;
+            z-index: 1000;
+            bottom: 125%; /* Position above the element */
+            left: 50%;
+            transform: translateX(-50%);
+            opacity: 0;
+            transition: opacity 0.2s ease-in-out;
+            pointer-events: none;
+        }
+
+        /* Tooltip arrow */
+        .tooltip .tooltip-text::after {
+            content: "";
+            position: absolute;
+            top: 100%; /* Arrow below the tooltip */
+            left: 50%;
+            transform: translateX(-50%);
+            border-width: 5px;
+            border-style: solid;
+            border-color: #333 transparent transparent transparent;
+        }
+
+        /* Show tooltip on hover */
+        .tooltip:hover .tooltip-text {
+            visibility: visible;
+            opacity: 1;
+        }
+
+        /* Optional: Different colors for active/paused states */
+        .tooltip.active .tooltip-text {
+            background-color: #16a34a; /* green */
+        }
+
+        .tooltip.paused .tooltip-text {
+            background-color: #ca8a04; /* amber */
+        }
+
+        .active-indicator {
+            color: #2563eb; /* blue */
+            font-weight: 600;
+            margin-left: 4px;
+            cursor: default;
+        }
+
+        /* Yellow tint while paused */
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            border-radius: 0.25rem;
+            transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+            /* Remove any bg-* classes from Tailwind when using paused */
+        }
+        .paused-bar {
+            background: linear-gradient(
+                90deg,
+                #facc15,
+                #fbbf24,
+                #f59e0b
+            ) !important; /* force override */
+        }
+
+        /* Paused label styling */
+        .paused-indicator {
+            color: #ca8a04;
+            font-weight: 600;
+            margin-left: 4px;
+            cursor: help;
+        }
+
+    </style>
+
+</head>
+<body class="bg-gray-50 text-gray-900 font-sans min-h-screen flex flex-col">
+    <main class="w-full max-w-[85%] mx-auto px-20 pt-10 pb-10 bg-white shadow-lg rounded-lg mt-12 mb-16 flex-grow">
+    <h1 class="text-3xl font-extrabold text-center mb-8 tracking-tight" style="font-family: 'Fira Code', monospace; font-weight: 700;">AutoTyper</h1>
+
+    <!-- Куда печатать -->
+    <section id="targetBox" class="mb-5 rounded-md border border-gray-300 bg-gray-50 px-4 py-3">
+        <div class="flex items-center justify-between gap-3 flex-wrap">
+            <div class="flex items-center gap-2 min-w-0">
+                <span class="text-sm font-semibold text-gray-700 shrink-0">Печатать в:</span>
+                <span id="targetLabel" class="text-sm text-gray-500 truncate">окно не выбрано — печатает куда попало</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <select id="windowSelect"
+                    class="text-sm border border-gray-300 rounded px-2 py-1 bg-white max-w-[22rem]"
+                    onchange="setTargetFromSelect()">
+                    <option value="0">— без ограничения —</option>
+                </select>
+                <button onclick="refreshWindows()" title="Обновить список окон"
+                    class="text-sm border border-gray-300 rounded px-2 py-1 bg-white hover:bg-gray-100">↻</button>
+                <button id="captureBtn" onclick="captureTarget()"
+                    class="text-sm border border-gray-300 rounded px-3 py-1 bg-white hover:bg-gray-100">
+                    Выбрать кликом
+                </button>
+            </div>
+        </div>
+        <p id="targetHint" class="mt-2 text-xs text-gray-500">
+            Пока выбранное окно не впереди, печать стоит на паузе и ждёт. Переключишься на него — продолжит сама.
+        </p>
+    </section>
+
+    <!-- Textarea section • User Input -->
+    <section class="mb-2">
+        <div class="relative flex w-full rounded-md border border-gray-300 bg-white focus-within:ring-2 focus-within:ring-indigo-500 focus-within:border-indigo-500 transition-shadow duration-200">
+            <!-- Line Numbers -->
+            <div id="lineNumbers"
+                class="overflow-hidden text-right pr-3 pt-3 pb-3 text-gray-400 bg-gray-100  rounded-l-md select-none font-mono text-sm leading-6 whitespace-pre"
+                style="min-width: 2.5rem;">
+            1
+            </div>
+            <!-- Textarea -->
+            <textarea
+            id="codeInput"
+            wrap="off"
+            rows="10"
+            placeholder="Enter code or message here..."
+            class="w-full rounded-md p-3 resize-y placeholder-gray-400 bg-white focus:outline-none font-mono text-sm leading-6 overflow-x-auto"
+            oninput="updateLineNumbers()"
+            onscroll="syncScroll()"
+            ></textarea>
+            <!-- Typing Indicator -->
+            <div id="typingIndicator"
+            class="absolute bottom-2 right-6 flex items-center gap-2 text-xs font-medium pointer-events-none opacity-0 transition-opacity duration-300">
+                <div id="typingDot" class="typing-dot"></div>
+                <span id="typingText">Typing…</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- Typing Progress -->
+    <section class="mt-2 mb-3 max-w-4xl mx-auto">
+        <div class="flex items-center justify-between mb-1">
+            <span class="text-sm font-medium text-gray-700">Typing Progress</span>
+            <span id="progressText" class="text-sm text-gray-600">0%</span>
+        </div>
+
+        <div class="w-full h-3 bg-gray-200 rounded-full overflow-hidden">
+            <div
+            id="progressBar"
+            class="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 rounded-full progress-bar"
+            style="width: 0%"
+            ></div>
+        </div>
+
+        <div class="mt-1 text-xs text-gray-500 text-right">
+            <span id="lineProgress">0 / 0 lines</span>
+        </div>
+    </section>
+
+    <!-- Buttons Controller -->
+    <section class="mb-8 flex flex-wrap justify-center gap-4">
+      <button
+        id="runBtn"
+        class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-md shadow-md
+               focus:outline-none focus:ring-2 focus:ring-green-400 focus:ring-offset-1 transition"
+      >
+        Run
+      </button>
+      <button
+        id="pauseBtn"
+        class="bg-yellow-500 hover:bg-yellow-600 text-white px-6 py-2 rounded-md shadow-md
+               focus:outline-none focus:ring-2 focus:ring-yellow-400 focus:ring-offset-1 transition"
+      >
+        Pause
+      </button>
+      <button
+        id="randomBtn"
+        class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-md shadow-md
+               focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-1 transition"
+      >
+        Humanize: On
+      </button>
+      <button
+        id="stopBtn"
+        class="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-md shadow-md
+               focus:outline-none focus:ring-2 focus:ring-red-400 focus:ring-offset-1 transition"
+      >
+        Stop
+      </button>
+    </section>
+
+    <div class="flex flex-col md:flex-row gap-6 max-w-4xl mx-auto mb-4">
+
+        <!-- Code Mode, Auto Pause & Normalize Section -->
+        <section class="bg-white border border-gray-200 rounded-lg p-4 shadow-sm w-full max-w-md flex flex-col justify-center gap-4">
+            
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                    <h2 class="text-xl font-semibold text-gray-900">Code Mode</h2>
+
+                    <!-- Tooltip icon -->
+                    <div class="relative group">
+                    <button
+                        type="button"
+                        class="text-gray-400 hover:text-gray-600 focus:outline-none"
+                        aria-label="Info"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none"
+                        viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M13 16h-1v-4h-1m1-4h.01M12 20c4.418 0 8-3.582 8-8s-3.582-8-8-8-8 3.582-8 8 3.582 8 8 8z" />
+                        </svg>
+                    </button>
+
+                    <!-- Tooltip content -->
+                    <div
+                        class="absolute top-full left-1/2 -translate-x-1/2 mt-1 w-56 text-sm text-white bg-gray-800 rounded px-3 py-2 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-10 pointer-events-none">
+                        Auto adjusts indentation on IDE.
+                    </div>
+                    </div>
+                </div>
+                <!-- Toggle Switch -->
+                <label class="relative inline-flex items-center cursor-pointer" for="codeModeToggle">
+                    <input
+                    type="checkbox"
+                    id="codeModeToggle"
+                    class="sr-only peer"
+                    onchange="toggleCodeMode()"
+                    aria-label="Code Mode"
+                    />
+                    <div
+                    class="w-12 h-7 bg-gray-200 rounded-full peer-checked:bg-indigo-600 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-400 transition-colors duration-200"
+                    ></div>
+                    <span
+                    class="absolute left-0.5 top-0.5 w-6 h-6 bg-white border border-gray-300 rounded-full shadow-md
+                            transform peer-checked:translate-x-5 peer-checked:border-transparent
+                            transition-transform duration-200 will-change-transform"
+                    aria-hidden="true"
+                    ></span>
+                </label>
+            </div>
+            
+            
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                    <h2 class="text-xl font-semibold text-gray-900">Auto Pause</h2>
+
+                    <!-- Tooltip icon -->
+                    <div class="relative group">
+                    <button
+                        type="button"
+                        class="text-gray-400 hover:text-gray-600 focus:outline-none"
+                        aria-label="Info"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none"
+                        viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M13 16h-1v-4h-1m1-4h.01M12 20c4.418 0 8-3.582 8-8s-3.582-8-8-8-8 3.582-8 8 3.582 8 8 8z" />
+                        </svg>
+                    </button>
+
+                    <!-- Tooltip content -->
+                    <div
+                        class="absolute top-full left-1/2 -translate-x-1/2 mt-1 w-56 text-sm text-white bg-gray-800 rounded px-3 py-2 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-10 pointer-events-none">
+                        Pause automatically after each line.
+                    </div>
+                    </div>
+                </div>
+                <!-- Toggle Switch -->
+                <label class="relative inline-flex items-center cursor-pointer" for="autoPauseToggle">
+                    <input
+                    type="checkbox"
+                    id="autoPauseToggle"
+                    class="sr-only peer"
+                    onchange="toggleAutoPause()"
+                    aria-label="Auto Pause After Each Line"
+                    />
+                    <div
+                    class="w-12 h-7 bg-gray-200 rounded-full peer-checked:bg-indigo-600 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-400 transition-colors duration-200"
+                    ></div>
+                    <span
+                    class="absolute left-0.5 top-0.5 w-6 h-6 bg-white border border-gray-300 rounded-full shadow-md
+                            transform peer-checked:translate-x-5 peer-checked:border-transparent
+                            transition-transform duration-200 will-change-transform"
+                    aria-hidden="true"
+                    ></span>
+                </label>
+            </div>
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                <h2 class="text-xl font-semibold text-gray-900">Normalize</h2>
+
+                <!-- Tooltip icon -->
+                <div class="relative group">
+                    <button
+                    type="button"
+                    class="text-gray-400 hover:text-gray-600 focus:outline-none"
+                    aria-label="Info"
+                    >
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none"
+                        viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M13 16h-1v-4h-1m1-4h.01M12 20c4.418 0 8-3.582 8-8s-3.582-8-8-8-8 3.582-8 8 3.582 8 8 8z" />
+                    </svg>
+                    </button>
+
+                    <!-- Tooltip content -->
+                    <div
+                    class="absolute top-full left-1/2 -translate-x-1/2 mt-1 w-64 text-sm text-white bg-gray-800 rounded px-3 py-2 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-10 pointer-events-none">
+                    Each line ignores leading spaces or tabs before typing.
+                    </div>
+                </div>
+                </div>
+                <!-- Toggle Switch -->
+                <label class="relative inline-flex items-center cursor-pointer" for="normalizeToggle">
+                <input
+                    type="checkbox"
+                    id="normalizeToggle"
+                    class="sr-only peer"
+                    onchange="toggleNormalize()"
+                    aria-label="Normalize Leading Whitespace"
+                />
+                <div
+                    class="w-12 h-7 bg-gray-200 rounded-full peer-checked:bg-indigo-600 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-400 transition-colors duration-200"
+                ></div>
+                <span
+                    class="absolute left-0.5 top-0.5 w-6 h-6 bg-white border border-gray-300 rounded-full shadow-md
+                        transform peer-checked:translate-x-5 peer-checked:border-transparent
+                        transition-transform duration-200 will-change-transform"
+                    aria-hidden="true"
+                ></span>
+                </label>
+            </div>
+        </section>
+
+        <!-- Typing Speed Section -->
+        <section class="bg-white border border-gray-200 rounded-lg p-4 shadow-sm w-full max-w-md">
+            <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2">
+                <h2 class="text-xl font-semibold text-gray-900">Typing Speed (seconds)</h2>
+
+                <!-- Tooltip icon -->
+                <div class="relative group">
+                <button
+                    type="button"
+                    class="text-gray-400 hover:text-gray-600 focus:outline-none"
+                    aria-label="Info"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none"
+                    viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M13 16h-1v-4h-1m1-4h.01M12 20c4.418 0 8-3.582 8-8s-3.582-8-8-8-8 3.582-8 8 3.582 8 8 8z" />
+                    </svg>
+                </button>
+
+                <!-- Tooltip content -->
+                <div
+                    class="absolute top-full left-1/2 -translate-x-1/2 mt-1 w-56 text-sm text-white bg-gray-800 rounded px-3 py-2 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-10 pointer-events-none"
+                >
+                    Random typing delay is used when <strong>Humanize</strong> is enabled.
+                </div>
+                </div>
+            </div>
+            </div>
+
+            <div class="flex flex-wrap items-end gap-4">
+            <div class="flex flex-col">
+                <label for="minSpeed" class="text-sm font-medium text-gray-700 mb-1">Min</label>
+                <input
+                type="number"
+                id="minSpeed"
+                min="0.1"
+                step="0.1"
+                value="0.5"
+                class="w-24 px-3 py-2 border border-gray-300 rounded-md text-center focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+            </div>
+
+            <div class="flex flex-col">
+                <label for="maxSpeed" class="text-sm font-medium text-gray-700 mb-1">Max</label>
+                <input
+                type="number"
+                id="maxSpeed"
+                min="0.1"
+                step="0.1"
+                value="1.5"
+                class="w-24 px-3 py-2 border border-gray-300 rounded-md text-center focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+            </div>
+
+            <div class="flex-grow">
+                <button
+                onclick="updateSpeedRange()"
+                class="mt-5 sm:mt-0 w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-medium px-5 py-2 rounded-md shadow transition focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                >
+                Apply
+                </button>
+            </div>
+            </div>
+        </section>
+    </div>
+
+    <section class="mt-10 pt-6 border-t border-gray-200 text-center">
+      <button onclick="quitApp()"
+        class="text-sm text-gray-500 hover:text-red-700 underline underline-offset-4">
+        Выключить AutoTyper
+      </button>
+      <p id="quitNote" class="mt-2 text-xs text-gray-400">
+        Печать остановится, страницу можно закрыть.
+      </p>
+    </section>
+  </main>
+
+    <script>
+
+        const textarea = document.getElementById("codeInput");
+        const lineNumbers = document.getElementById("lineNumbers");
+
+        const resizeObserver = new ResizeObserver(() => {
+        lineNumbers.style.height = `${textarea.clientHeight}px`;
+        });
+
+        resizeObserver.observe(textarea);
+
+        textarea.addEventListener("scroll", () => {
+        lineNumbers.scrollTop = textarea.scrollTop;
+        });
+
+        window.addEventListener("DOMContentLoaded", () => {
+            updateLineNumbers();  // initialize once
+        });
+
+        function updateLineNumbers() {
+            const textarea = document.getElementById("codeInput");
+            const lineNumbers = document.getElementById("lineNumbers");
+
+            const lines = textarea.value.split("\n").length || 1;
+            lineNumbers.textContent = Array.from({ length: lines }, (_, i) => i + 1).join("\n");
+        }
+
+        document.getElementById("codeInput").addEventListener("input", updateLineNumbers);
+
+        function syncScroll() {
+        const textarea = document.getElementById('codeInput');
+        const lineNumbers = document.getElementById('lineNumbers');
+        lineNumbers.scrollTop = textarea.scrollTop;
+        }
+
+        // Initial render on page load
+        window.onload = updateLineNumbers;
+    </script>
+
+
+    <script>
+        // Панель и печать живут в одном процессе — адрес всегда собственный.
+        const receiverUrl = "";
+        const wsUrl = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/status";
+        let ws;
+        function initWebSocket() {
+            ws = new WebSocket(wsUrl);
+
+            ws.onopen = () => {
+            console.log("WebSocket connected to", wsUrl);
+            // Optionally request an explicit status
+            ws.send("get_status");
+            };
+
+            ws.onmessage = event => {
+            try {
+                const msg = JSON.parse(event.data);
+                if (msg.type === "status") {
+                    applyStatusToUI(msg.data);
+                } else if (msg.type === "typing_completed") {
+                    onTypingCompleted(msg.data);
+                }
+            } catch (e) {
+                console.error("Invalid WS message", e, event.data);
+            }
+            };
+
+            ws.onclose = () => {
+            console.log("WebSocket closed. Reconnecting in 1s...");
+            setTimeout(initWebSocket, 1000);
+            };
+
+            ws.onerror = err => {
+            console.error("WebSocket error", err);
+            ws.close();
+            };
+        }
+
+        const TypingState = {
+            IDLE: "idle",
+            PREPARING: "preparing",
+            TYPING: "typing",
+            WAITING: "waiting",
+            PAUSED: "paused",
+            COMPLETED: "completed"
+        };
+        let typingState = TypingState.IDLE;
+        let isTypingRequestActive = false;
+
+        function updateTextareaLock() {
+            const textarea = document.getElementById("codeInput");
+
+            const shouldLock =
+                typingState === TypingState.TYPING ||
+                typingState === TypingState.PREPARING ||
+                typingState === TypingState.WAITING ||
+                typingState === TypingState.PAUSED;
+
+            textarea.readOnly = shouldLock;
+
+            // Optional visual cue
+            textarea.classList.toggle("cursor-not-allowed", shouldLock);
+            textarea.classList.toggle("bg-gray-50", shouldLock);
+        }
+
+        function updateTypingIndicator(status) {
+            const indicator = document.getElementById("typingIndicator");
+            const dot = document.getElementById("typingDot");
+            const text = document.getElementById("typingText");
+
+            const current = status?.current_line ?? 0;
+            const total = status?.total_lines ?? 0;
+
+            dot.className = "typing-dot";
+
+            switch (typingState) {
+
+                case TypingState.PREPARING:
+                    indicator.style.opacity = "1";
+                    dot.classList.add("bounce");
+                    text.textContent = "Preparing…";
+                    break;
+
+                case TypingState.TYPING:
+                    indicator.style.opacity = "1";
+                    dot.classList.add("bounce");
+                    text.textContent =
+                        `Typing line ${current} / ${total}`;
+                    break;
+
+                case TypingState.WAITING:
+                    indicator.style.opacity = "1";
+                    dot.classList.add("pulse");
+                    text.textContent = "Жду нужное окно…";
+                    break;
+
+                case TypingState.PAUSED:
+                    indicator.style.opacity = "1";
+                    dot.classList.add("pulse");
+                    text.textContent =
+                        `Paused at line ${current}`;
+                    break;
+
+                case TypingState.COMPLETED:
+                    indicator.style.opacity = "0"; // smooth fade-out
+                    break;
+
+                case TypingState.IDLE:
+                default:
+                    indicator.style.opacity = "0";
+                    break;
+            }
+        }
+
+        let lastProgress = 0;
+        let forceReset = false;
+        function updateProgress(current_line, total_lines) {
+            const current = current_line ?? 0;
+            const total = total_lines ?? 0;
+
+            /* 🔒 HARD LOCK — never allow overwrite after completion */
+            if (typingState !== TypingState.COMPLETED && status.current_line === 1) {
+                lastProgress = 0;
+            }
+
+            // 🔴 Ignore late WS updates after STOP
+            if (forceReset) return;
+
+            const bar = document.getElementById("progressBar");
+            const text = document.getElementById("progressText");
+            const lines = document.getElementById("lineProgress");
+
+            /* ===============================
+            COMPLETED — hard snap to 100%
+            =============================== */
+            if (typingState === TypingState.COMPLETED) {
+
+                lastProgress = 100;
+
+                // Force repaint-safe update
+                bar.style.transition = "none";
+                bar.offsetWidth; // 🔥 force reflow
+                bar.style.transition = "width 0.2s ease-out";
+
+                bar.classList.remove("paused-bar");
+                bar.style.width = "100%";
+
+                text.textContent = "100%";
+                lines.textContent = `${total} / ${total} lines`;
+                return;
+            }
+
+            /* ===============================
+            PAUSED — freeze progress
+            =============================== */
+            if (typingState === TypingState.PAUSED) {
+                const completed = Math.max(0, current - 1);
+                const percent = total > 0 ? (completed / total) * 100 : 0;
+
+                bar.style.transition = "none";
+                bar.classList.add("paused-bar");
+
+                lastProgress = percent;
+                bar.style.width = `${percent}%`;
+                text.textContent = `${Math.round(percent)}%`;
+
+                lines.innerHTML = `
+                    ${current}
+                    <span class="tooltip paused-indicator">
+                        (paused)
+                        <span class="tooltip-text">Typing paused on this line</span>
+                    </span>
+                    / ${total} lines
+                `;
+                return;
+            }
+
+            /* ===============================
+            IDLE — nothing running
+            =============================== */
+            if (typingState === TypingState.IDLE) {
+                bar.style.transition = "width 0.15s ease-out";
+                bar.classList.remove("paused-bar");
+
+                bar.style.width = "0%";
+                text.textContent = "0%";
+                lines.textContent = "0 / 0 lines";
+                lastProgress = 0;
+                return;
+            }
+
+            /* ===============================
+            TYPING — smooth forward motion
+            =============================== */
+            if (typingState === TypingState.TYPING) {
+                const completed = Math.max(0, current - 1);
+
+                // Calculate percentage
+                let percent = total > 0 ? (completed / total) * 100 : 0;
+                if (current === 1) {
+                    percent = Math.max(percent, 100 / total) / (total < 50 ? 4 : total < 100 ? 3 : 2);
+                }
+                percent = Math.min(percent, 100); // Clamp to 100%
+
+                // 🔒 Never allow progress to jump ahead
+                lastProgress = Math.min(lastProgress, percent);
+
+                // Smooth forward motion
+                lastProgress += (percent - lastProgress) * 0.4;
+
+                bar.style.transition = "width 0.35s cubic-bezier(0.4, 0, 0.2, 1)";
+                bar.classList.remove("paused-bar");
+
+                bar.style.width = `${lastProgress}%`;
+                text.textContent = `${Math.round(percent)}%`;
+
+                lines.innerHTML = `
+                    ${current}
+                    <span class="active-indicator">
+                        (active)
+                    </span>
+                    / ${total} lines
+                `;
+            }
+
+        }
+
+        function resetProgressFast() {
+            const bar = document.getElementById("progressBar");
+            const text = document.getElementById("progressText");
+            const lines = document.getElementById("lineProgress");
+
+            // Fast snap-back animation
+            bar.style.transition = "width 0.15s ease-out";
+            bar.style.width = "0%";
+
+            text.textContent = "0%";
+            lines.textContent = "0 / 0 lines";
+
+            lastProgress = 0;
+
+            // Restore normal smooth transition after reset
+            setTimeout(() => {
+                bar.style.transition = "width 0.35s cubic-bezier(0.4, 0.0, 0.2, 1)";
+            }, 180);
+        }
+
+        function resetProgressImmediate() {
+            const bar = document.getElementById("progressBar");
+            const text = document.getElementById("progressText");
+            const lines = document.getElementById("lineProgress");
+
+            // No animation for new run reset
+            bar.style.transition = "none";
+            bar.style.width = "0%";
+
+            text.textContent = "0%";
+            lines.textContent = "0 / 0 lines";
+
+            lastProgress = 0;
+            forceReset = false;
+
+            // Restore animation for forward motion
+            requestAnimationFrame(() => {
+                bar.style.transition =
+                    "width 0.35s cubic-bezier(0.4, 0.0, 0.2, 1)";
+            });
+        }
+
+        function updateButtonStates(queue_size) {
+            const pauseBtn = document.getElementById("pauseBtn");
+            const runBtn = document.getElementById("runBtn");
+            const stopBtn = document.getElementById("stopBtn");
+
+            // === Pause Button ===
+            const canPause = queue_size > 1;
+            pauseBtn.disabled = !canPause;
+            pauseBtn.textContent = (typingState == "paused" && queue_size > 0) ? "Resume" : "Pause";
+            pauseBtn.classList.toggle("opacity-50", !canPause);
+            pauseBtn.classList.toggle("cursor-not-allowed", !canPause);
+
+            // === Run Button ===
+            const runDisabledStates = ["typing", "preparing", "paused"];
+            runBtn.disabled = runDisabledStates.includes(typingState);
+            runBtn.classList.toggle("opacity-50", runBtn.disabled);
+            runBtn.classList.toggle("cursor-not-allowed", runBtn.disabled);
+
+            // === Stop Button ===
+            const stopDisabledStates = ["idle", "completed"];
+            stopBtn.disabled = stopDisabledStates.includes(typingState);
+            stopBtn.classList.toggle("opacity-50", stopBtn.disabled);
+            stopBtn.classList.toggle("cursor-not-allowed", stopBtn.disabled);
+        }
+
+        async function updateSpeedRange() {
+            const min = parseFloat(document.getElementById("minSpeed").value);
+            const max = parseFloat(document.getElementById("maxSpeed").value);
+
+            if (isNaN(min) || isNaN(max) || min <= 0 || min > max) {
+                alert("Invalid speed range. Ensure Min > 0 and Min ≤ Max.");
+                return;
+            }
+
+            try {
+                await fetch(`${receiverUrl}/set_speed`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ min, max })
+                });
+            } catch (e) {
+                console.error("Failed to update speed range", e);
+            }
+        }
+
+        // UI event handlers (same as before)
+        document.getElementById("runBtn").onclick = async () => {
+            const code = document.getElementById("codeInput").value;
+            if (!code.trim()) return alert("Text is empty."); // Return
+
+            // Prevent multiple concurrent requests
+            if (isTypingRequestActive) return;
+
+            if (typingState == TypingState.IDLE || typingState == TypingState.COMPLETED) {
+                typingState = TypingState.PREPARING
+                updateTextareaLock();
+                updateButtonStates(0);
+            }
+
+            resetProgressImmediate();
+
+            try {
+                isTypingRequestActive = true; // lock
+                await sendCommand("type", code);
+            } catch (err) {
+                console.error("Failed to send type command:", err);
+            } finally {
+                isTypingRequestActive = false; // unlock after response
+            }
+        };
+
+        document.getElementById("pauseBtn").onclick = async () => {
+            const status = await getStatus();
+            const action = (status.paused) ? "resume" : "pause";
+            await sendCommand(action);
+            // UI update will come via WebSocket or fallback
+            const updateStatus = await getStatus()
+            applyStatusToUI(updateStatus)
+        };
+
+        document.getElementById("randomBtn").onclick = async () => {
+            await sendCommand("toggle_random");
+            const updateStatus = await getStatus()
+            applyStatusToUI(updateStatus)
+        };
+
+        document.getElementById("stopBtn").onclick = async () => {
+            typingState = TypingState.IDLE;
+            updateTextareaLock();
+            forceReset = true;
+            resetProgressFast();
+            await sendCommand("stop");
+        };
+
+        async function quitApp() {
+            if (!confirm("Выключить AutoTyper? Печать остановится.")) return;
+            try {
+                await fetch(`${receiverUrl}/quit`, { method: "POST" });
+            } catch (e) {
+                // сервер уже закрылся раньше, чем успел ответить — это ожидаемо
+            }
+            document.getElementById("quitNote").textContent =
+                "Выключен. Можно закрыть страницу.";
+        }
+
+        // ------------------------------------------------ страж фокуса
+
+        let guardState = null;
+
+        async function refreshWindows() {
+            const sel = document.getElementById("windowSelect");
+            let data;
+            try {
+                data = await (await fetch(`${receiverUrl}/windows`)).json();
+            } catch (e) {
+                return;
+            }
+
+            if (!data.available) {
+                document.getElementById("targetHint").textContent =
+                    "Страж выключен: не установлен pyobjc. Печать пойдёт в активное окно, как раньше.";
+                sel.disabled = true;
+                document.getElementById("captureBtn").disabled = true;
+                return;
+            }
+
+            const current = guardState && guardState.target ? String(guardState.target.number) : "0";
+            sel.innerHTML = '<option value="0">— без ограничения —</option>';
+            for (const w of data.windows) {
+                const opt = document.createElement("option");
+                opt.value = String(w.number);
+                opt.textContent = w.title ? `${w.title} — ${w.app}` : w.app;
+                sel.appendChild(opt);
+            }
+            sel.value = current;
+
+            if (!data.titles_ok) {
+                document.getElementById("targetHint").textContent =
+                    "Заголовки окон системе не видны — не выдано разрешение «Запись экрана». " +
+                    "Страж различает только программы: уход в другую программу поймает, " +
+                    "переключение вкладки внутри браузера — нет.";
+            }
+        }
+
+        async function setTargetFromSelect() {
+            const number = parseInt(document.getElementById("windowSelect").value || "0", 10);
+            await fetch(`${receiverUrl}/target`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ number }),
+            });
+        }
+
+        async function captureTarget() {
+            const btn = document.getElementById("captureBtn");
+            if (btn.dataset.busy === "1") return;
+            btn.dataset.busy = "1";
+
+            // Клик по кнопке делает активным браузер, поэтому спрашивать
+            // «что сейчас впереди» имеет смысл только после паузы на переключение.
+            let left = 4;
+            btn.textContent = `Переключись на окно… ${left}`;
+            const tick = setInterval(() => {
+                left -= 1;
+                btn.textContent = left > 0 ? `Переключись на окно… ${left}` : "Ловлю…";
+            }, 1000);
+
+            try {
+                await fetch(`${receiverUrl}/target/capture`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ delay: 4 }),
+                });
+            } catch (e) {
+                // молча: статус придёт по вебсокету
+            } finally {
+                clearInterval(tick);
+                btn.textContent = "Выбрать кликом";
+                btn.dataset.busy = "0";
+                refreshWindows();
+            }
+        }
+
+        function applyGuardToUI(guard) {
+            if (!guard) return;
+            guardState = guard;
+
+            const label = document.getElementById("targetLabel");
+            const box = document.getElementById("targetBox");
+
+            if (!guard.available) {
+                label.textContent = "страж выключен (нет pyobjc)";
+                label.className = "text-sm text-amber-700 truncate";
+                return;
+            }
+
+            if (!guard.target) {
+                label.textContent = "окно не выбрано — печатает в активное";
+                label.className = "text-sm text-gray-500 truncate";
+                box.className = "mb-5 rounded-md border border-gray-300 bg-gray-50 px-4 py-3";
+                return;
+            }
+
+            label.textContent = guard.target_label || "выбрано";
+
+            if (typingState === TypingState.WAITING) {
+                label.className = "text-sm text-amber-800 font-medium truncate";
+                box.className = "mb-5 rounded-md border border-amber-400 bg-amber-50 px-4 py-3";
+                document.getElementById("targetHint").textContent =
+                    `Жду это окно. Сейчас впереди: ${guard.current_label || "другое окно"}. Переключись — продолжу сама.`;
+            } else {
+                label.className = "text-sm text-green-800 font-medium truncate";
+                box.className = "mb-5 rounded-md border border-green-400 bg-green-50 px-4 py-3";
+                document.getElementById("targetHint").textContent =
+                    "Пока выбранное окно не впереди, печать стоит на паузе и ждёт. Переключишься на него — продолжит сама.";
+            }
+        }
+
+        async function sendCommand(action, data = null) {
+            const res = await fetch(`${receiverUrl}/command`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action, data }),
+            });
+            return await res.json();
+        }
+
+        async function getStatus() {
+            const res = await fetch(`${receiverUrl}/status`);
+            return await res.json();
+        }
+
+        function applyStatusToUI(status) {
+
+            if (status.typing_state == 'idle') {
+                typingState = TypingState.IDLE;
+            } else if (status.typing_state == 'preparing') {
+                typingState = TypingState.PREPARING
+            } else if (status.typing_state == 'typing') {
+                typingState = TypingState.TYPING
+            } else if (status.typing_state == 'waiting') {
+                typingState = TypingState.WAITING
+            } else if (status.typing_state == 'paused') {
+                typingState = TypingState.PAUSED
+            } else if (status.typing_state == 'completed') {
+                typingState = TypingState.COMPLETED
+            }
+
+            updateTextareaLock();   // 🔒 IF Running: Lock text area
+            updateTypingIndicator(status);
+            applyGuardToUI(status.guard);
+
+            if (status.last_error) {
+                document.getElementById("targetHint").textContent =
+                    "Печать остановилась с ошибкой: " + status.last_error;
+            }
+
+            // Progress Bar Update
+            updateProgress(status.current_line, status.total_lines);
+
+            updateButtonStates(status.queue_size);
+
+            const randomBtn = document.getElementById("randomBtn");
+            // Label logic
+            randomBtn.textContent = `Humanize: ${status.randomize ? "On" : "Off"}`;
+            document.getElementById("codeModeToggle").checked = status.enable_tab_sync;
+            document.getElementById("autoPauseToggle").checked = status.auto_pause_after_line;
+            document.getElementById("normalizeToggle").checked = status.normalize;
+
+            // Set Speed
+            document.getElementById("minSpeed").value = status.speed_min.toFixed(1);
+            document.getElementById("maxSpeed").value = status.speed_max.toFixed(1);
+
+        }
+
+        function onTypingCompleted(data) {
+            typingState = TypingState.COMPLETED
+
+            // Force-refresh UI state
+            updateProgress(data.total_lines, data.total_lines)
+            
+
+            // UX action
+            // Example update 'PauseBtn' if
+        }
+
+        function toggleCodeMode() {
+            sendCommand("toggle_code_mode");
+        }
+
+        function toggleAutoPause() {
+            sendCommand("toggle_auto_pause");
+        }
+
+        function toggleNormalize() {
+            sendCommand("toggle_normalize");
+        }
+
+        window.onload = () => {
+            initWebSocket();
+            refreshWindows();
+            // In case WebSocket misses initial status, also fetch once
+            getStatus().then(applyStatusToUI);
+        };
+    </script>
+
+</body>
+</html>
