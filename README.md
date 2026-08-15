@@ -129,6 +129,6 @@ macOS. Python 3.10 или новее — или ничего, установщи
 
 ## Благодарности
 
-[Kalp Thakkar](https://github.com/kalpthakkar) — автор оригинального AutoTyper и всей механики человечного набора.
+Основано на [AutoTyper](https://github.com/kalpthakkar/AutoTyper) — автор [Kalp Thakkar](https://github.com/kalpthakkar). Ему принадлежит вся механика человечного набора: опечатки с исправлениями, паузы на пунктуации, стейт-машина печати, синхронизация отступов. Здесь к этому добавлены страж окна и установщик.
 
 Лицензия MIT, см. [LICENSE](LICENSE).
